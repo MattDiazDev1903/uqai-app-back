@@ -60,11 +60,19 @@ public class PaymentService {
     @Transactional
     public PaymentResponse create(CreatePaymentRequest request) {
 
+        if (request.amount() == null || request.amount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessException("El monto del pago debe ser mayor a cero.");
+        }
+
         BigDecimal balanceAccount = this.getBalanceAccount(request.accountId());
         //Validar saldo
 
-        if (balanceAccount.compareTo(BigDecimal.ZERO) == 0 ) {
-            throw new BusinessException("Saldo insuficiente");    
+        if (balanceAccount.compareTo(BigDecimal.ZERO) <= 0 ) {
+            throw new BusinessException("Saldo insuficiente.");    
+        }
+
+        if (balanceAccount.compareTo(request.amount()) < 0 ) {
+            throw new BusinessException("El monto del pago excede el saldo de la cuenta.");    
         }
 
         Account account = accountService.findEntityById(request.accountId());
@@ -96,20 +104,18 @@ public class PaymentService {
 
         // Registrar movimiento de la cuenta
 
-        Movement movement = new Movement(account, MovementType.PAGO, request.amount(), LocalDateTime.now());
+        Movement movement = new Movement(account, MovementType.PAGO, request.amount(), paymentResponse.getCreatedAt());
         Movement movementResponse = movementRepository.save(movement);
 
         if(movementResponse == null){
             throw new BusinessException("Hubo un error al intentar registrar el movimiento de la cuenta");
         }
         
-        return new PaymentResponse(paymentResponse.getId(), accountUpdated.getId(), merchant.getId(), merchant.getName(), paymentResponse.getAmount(), LocalDateTime.now());
+        return new PaymentResponse(paymentResponse.getId(), accountUpdated.getId(), merchant.getId(), merchant.getName(), paymentResponse.getAmount(), paymentResponse.getCreatedAt());
     }
 
-
-    @SuppressWarnings("null")
     private BigDecimal getBalanceAccount(Long accountId){
-        if(accountId == null && accountId <= 0){
+        if(accountId == null || accountId <= 0){
             throw new BusinessException("Id de la cuenta no válido");
         }
         return accountService.findById(accountId).balance();

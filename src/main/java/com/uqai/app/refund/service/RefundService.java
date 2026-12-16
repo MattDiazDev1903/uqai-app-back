@@ -56,7 +56,7 @@ public class RefundService {
         BigDecimal sumAmountRefund = this.getSumAmountRefundByPayment(request.paymentId());
 
         // Monto mayor a 0 (CERO)
-        if(request.amount().compareTo(BigDecimal.ZERO) == 0){
+        if (request.amount() == null || request.amount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException("El monto debe ser mayor a cero.");
         }
 
@@ -85,7 +85,7 @@ public class RefundService {
 
         movementService.register(accountUpdated, MovementType.DEVOLUCION, request.amount());
 
-        return new RefundResponse(refundCreated.getId(), paymentResponse.getId(), request.amount(), LocalDateTime.now());
+        return new RefundResponse(refundCreated.getId(), paymentResponse.getId(), request.amount(), refundCreated.getCreatedAt());
     }
 
     private BigDecimal getSumAmountRefundByPayment(Long paymentId) {

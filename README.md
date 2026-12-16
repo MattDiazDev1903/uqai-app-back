@@ -1,38 +1,32 @@
-# uqai-app-back
+# UQAI App – Backend
 
-Backend en Java 21 + Spring Boot 3.5 para el módulo bancario de pagos, devoluciones y movimientos de cuenta.
+API REST en **Java 21** y **Spring Boot 3.5** para el módulo bancario de cuentas, pagos a comercios, devoluciones y movimientos.
 
-## Base de datos PostgreSQL con Docker
+## Stack tecnológico
 
-El archivo [`docker-compose.yml`](./docker-compose.yml) define una instancia local de PostgreSQL 17 lista para usar con la configuración por defecto de [`application.properties`](./src/main/resources/application.properties).
+- Java 21
+- Spring Boot 3.5.16 (Web, Data JPA, Validation)
+- PostgreSQL 17 (Docker)
+- Springdoc OpenAPI 3 / Swagger UI (`2.8.15`)
 
-### 1. Levantar PostgreSQL
+## Requisitos previos
 
-Desde la raíz de este repositorio (`uqai-app-back`):
+- JDK 21 (`JAVA_HOME` apuntando a Java 21)
+- Docker y Docker Compose (o una instancia local de PostgreSQL)
 
-```bash
-docker compose up -d
-```
+## Levantar la solución localmente
 
-### 2. Verificar que esté listo
+### 1. Configurar variables de entorno
 
-```bash
-docker compose ps
-```
-
-El servicio `postgres` debe aparecer en estado `healthy`.
-
-### 3. Variables de entorno (`.env`)
-
-Antes de levantar la base o el backend, copia la plantilla de variables de entorno:
+Copia la plantilla `.env.example` a `.env` en la raíz de `uqai-app-back`:
 
 ```bash
 cp .env.example .env
 ```
 
-El archivo `.env` está excluido en `.gitignore` y es leído automáticamente tanto por `docker compose` como por Spring Boot (`spring.config.import=optional:file:.env[.properties]`). Si ya tienes PostgreSQL corriendo en el puerto `5432`, ajusta `POSTGRES_PORT=5433` y el puerto en `DB_URL` dentro de tu `.env`.
+> El archivo `.env` está excluido en `.gitignore` y es leído tanto por `docker compose` como por Spring Boot (`spring.config.import=optional:file:.env[.properties]`). Si ya tienes PostgreSQL corriendo en el puerto `5432`, cambia `POSTGRES_PORT=5433` y actualiza el puerto en `DB_URL` dentro de `.env`.
 
-| Variable | Ejemplo |
+| Variable | Valor de ejemplo |
 | --- | --- |
 | `POSTGRES_DB` | `uqai_bank` |
 | `POSTGRES_USER` | `uqai_user` |
@@ -43,14 +37,25 @@ El archivo `.env` está excluido en `.gitignore` y es leído automáticamente ta
 | `DB_PASSWORD` | `uqai_password` |
 | `SERVER_PORT` | `8080` |
 
-### 4. Comandos útiles
+### 2. Levantar PostgreSQL con Docker
 
-- Ver logs de PostgreSQL: `docker compose logs -f postgres`
-- Conectarse por `psql` dentro del contenedor: `docker compose exec postgres psql -U uqai_user -d uqai_bank`
-- Detener el contenedor conservando los datos: `docker compose down`
-- Detener y borrar el volumen de datos (reinicio limpio): `docker compose down -v`
+Desde la raíz de `uqai-app-back`:
 
-## Ejecutar el backend
+```bash
+docker compose up -d
+docker compose ps
+```
+
+El servicio `postgres` debe quedar en estado `healthy`.
+
+Comandos útiles de Docker:
+- Ver logs: `docker compose logs -f postgres`
+- Detener conservando datos: `docker compose down`
+- Detener y reiniciar volumen desde cero: `docker compose down -v`
+
+### 3. Ejecutar el backend
+
+En Linux/macOS/Git Bash:
 
 ```bash
 ./mvnw spring-boot:run
@@ -62,19 +67,34 @@ En Windows PowerShell:
 .\mvnw.cmd spring-boot:run
 ```
 
+> Hibernate crea/actualiza automáticamente las tablas (`spring.jpa.hibernate.ddl-auto=update`) al iniciar la aplicación.
+
+## Datos iniciales de prueba
+
+Al arrancar por primera vez (cuando las tablas están vacías), [`DataInitializer`](./src/main/java/com/uqai/app/shared/config/DataInitializer.java) carga automáticamente:
+
+- **2 clientes**: `Ana García` (`1712345678`) y `Carlos Mendoza` (`0987654321`)
+- **3 cuentas con saldo**:
+  - `1001-0001-001` (`$1500.00` — Ana García)
+  - `1001-0001-002` (`$350.00` — Ana García)
+  - `1002-0001-001` (`$800.00` — Carlos Mendoza)
+- **4 comercios**: `Supermercado La Favorita`, `Farmacia Cruz Azul`, `Cafetería Central`, `Tienda Tech UQAI`
+
 ## Documentación OpenAPI / Swagger
 
-Con el backend en ejecución, la documentación interactiva y el contrato OpenAPI para el frontend Angular y otros sistemas internos del banco quedan disponibles en:
+Con el servidor corriendo, la documentación interactiva y el contrato JSON para el frontend Angular y sistemas internos del banco están disponibles en:
 
 - **Swagger UI:** `http://localhost:8080/swagger-ui.html`
-- **Especificación OpenAPI (JSON):** `http://localhost:8080/v3/api-docs`
+- **Contrato OpenAPI (JSON):** `http://localhost:8080/v3/api-docs`
 
-## Estructura por features (`com.uqai.app`)
+## Arquitectura por features (`com.uqai.app`)
 
-- `customer`: Clientes titulares de cuentas (`/api/customers`)
-- `account`: Cuentas bancarias y saldos (`/api/accounts`)
-- `merchant`: Comercios destinatarios (`/api/merchants`)
-- `payment`: Pagos desde cuenta hacia comercio (`/api/payments`)
-- `refund`: Devoluciones totales o parciales sobre pagos (`/api/refunds`)
-- `movement`: Historial de movimientos (`PAGO` | `DEVOLUCION`) (`/api/movements`)
-- `shared`: Manejo global de excepciones y configuración CORS
+Cada módulo sigue una estructura en capas (`controller`, `service`, `repository`, `entity`, `dto`). Monolito modular por capas.:
+
+- `customer`: Clientes titulares de cuentas (`GET /api/customers`, `GET /api/customers/{id}`)
+- `account`: Cuentas y saldos (`GET /api/accounts?customerId=...`, `GET /api/accounts/{id}`)
+- `merchant`: Comercios destinatarios (`GET /api/merchants`)
+- `payment`: Pagos desde cuentas hacia comercios (`GET /api/payments?accountId=...`, `GET /api/payments/{id}`, `POST /api/payments`)
+- `refund`: Devoluciones totales o parciales (`GET /api/refunds/payment/{paymentId}`, `POST /api/refunds`)
+- `movement`: Historial de movimientos `PAGO` | `DEVOLUCION` (`GET /api/movements/account/{accountId}`)
+- `shared`: Excepciones globales (`GlobalExceptionHandler`), formato estándar de respuesta/error (`ApiResponse`, `ApiError`), CORS, OpenAPI y carga inicial
