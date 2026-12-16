@@ -4,6 +4,7 @@ import com.uqai.app.account.dto.AccountResponse;
 import com.uqai.app.account.entity.Account;
 import com.uqai.app.account.repository.AccountRepository;
 import com.uqai.app.shared.exception.ResourceNotFoundException;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +26,12 @@ public class AccountService {
                 .toList();
     }
 
+    public AccountResponse findByPaymentId(Long paymentId) {
+        Account account = accountRepository.findByPaymentId(paymentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Cuenta no encontrada para el pago con id: " + paymentId));
+        return AccountResponse.from(account);
+    }
+
     public AccountResponse findById(Long id) {
         Account account = findEntityById(id);
         return AccountResponse.from(account);
@@ -34,4 +41,10 @@ public class AccountService {
         return accountRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Cuenta no encontrada con id: " + id));
     }
+
+    @Transactional
+    public Account update(Account account){
+        return accountRepository.save(account);
+    }
+    
 }
