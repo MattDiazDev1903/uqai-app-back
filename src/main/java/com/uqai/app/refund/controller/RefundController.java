@@ -49,6 +49,7 @@ public class RefundController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Devolución registrada correctamente")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Datos de entrada inválidos", content = @Content(schema = @Schema(implementation = ApiError.class)))
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Pago no encontrado", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Conflicto de concurrencia sobre la cuenta", content = @Content(schema = @Schema(implementation = ApiError.class)))
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "El monto total devuelto supera el monto del pago", content = @Content(schema = @Schema(implementation = ApiError.class)))
     public ResponseEntity<ApiResponse<RefundResponse>> create(@Valid @RequestBody CreateRefundRequest request) {
         return ApiResponse.created("Devolución registrada con éxito",refundService.create(request));
